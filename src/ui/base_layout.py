@@ -16,10 +16,6 @@ def style_background_home():
                     padding:2.5rem !important;
                     border-radius: 5rem !important;
                     }
-
-                .stApp div[data-testid="stColumn"] h2 {
-                    color: black !important;
-                }
         </style>  
 
                 """
