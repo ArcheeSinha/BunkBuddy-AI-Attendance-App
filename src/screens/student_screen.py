@@ -25,6 +25,7 @@ def student_dashboard():
         st.subheader(f"""Welcome, {student_data['name']} """)
         if st.button("Logout", type='secondary', key='loginbackbtn', shortcut="control+backspace"):
             st.session_state['is_logged_in'] = False
+            st.session_state.pop('user_role', None)
             del st.session_state.student_data 
             st.rerun()
 
@@ -60,31 +61,35 @@ def student_dashboard():
             stats_map[sid]['attended'] += 1
 
 
-    cols = st.columns(2)
-    for i, sub_node in enumerate(subjects):
-        sub = sub_node['subjects']
-        sid = sub['subject_id']
+    if not subjects:
+        st.info("You are not enrolled in any subjects yet. Click 'Enroll in Subject' above to join one!")
+    else:
+        cols = st.columns(2)
+        for i, sub_node in enumerate(subjects):
+            sub = sub_node['subjects']
+            sid = sub['subject_id']
 
+            stats = stats_map.get(sid, {"total": 0, "attended": 0})
+            pct = (stats['attended'] / stats['total'] * 100) if stats['total'] > 0 else 0.0
 
-        stats = stats_map.get(sid,{"total":0, "attended": 0} )
-        def unenroll_button():
-                if st.button("Unenroll from tihs course", type='tertiary', width='stretch', icon=':material/delete_forever:'):
-                    unenroll_student_to_subject(student_id, sid)
-                    st.toast(f"Unenrolled from {sub['name']} successfully!")
+            def unenroll_button(subject_id=sid, subject_name=sub['name']):
+                if st.button("Unenroll from this course", key=f"unenroll_{subject_id}", type='tertiary', width='stretch', icon=':material/delete_forever:'):
+                    unenroll_student_to_subject(student_id, subject_id)
+                    st.toast(f"Unenrolled from {subject_name} successfully!")
                     st.rerun()
 
-        with cols[i % 2]:
-
-            subject_card(
-                name = sub['name'],
-                code =sub['subject_code'],
-                section = sub['section'],
-                stats = [
-                    ('📅', 'Total', stats['total']),
-                    ('✅', 'Attended', stats['attended']),
-                ],
-                footer_callback=unenroll_button
-            )
+            with cols[i % 2]:
+                subject_card(
+                    name=sub['name'],
+                    code=sub['subject_code'],
+                    section=sub['section'],
+                    stats=[
+                        ('📅', 'Total', stats['total']),
+                        ('✅', 'Attended', stats['attended']),
+                        ('📊', 'Attendance', f"{pct:.0f}%"),
+                    ],
+                    footer_callback=unenroll_button
+                )
     footer_dashboard()
 
 
@@ -107,7 +112,7 @@ def student_screen():
             st.session_state['login_type'] = None
             st.rerun()
 
-    st.header('Login using FaceID', text_alignment='center')
+    st.header('Login Using FaceID', text_alignment='center')
     st.space()
     st.space()
     
@@ -115,7 +120,7 @@ def student_screen():
     photo_source = st.camera_input("Position your face in the center")
 
     if photo_source:
-        img = np.array(Image.open(photo_source))
+        img = np.array(Image.open(photo_source).convert('RGB'))
 
         with st.spinner('AI is scanning..'):
             detected, all_ids, num_faces = predict_attendance(img)
@@ -142,7 +147,7 @@ def student_screen():
                     show_registration = True
     if show_registration:
         with st.container(border=True):
-            st.header('Register new Profile')
+            st.header('Register New Profile', text_alignment='center')
             new_name = st.text_input("Enter your name", placeholder='E.g. Maya Sinha')
 
             st.subheader('Optional : Voice Enrollment')
@@ -159,7 +164,7 @@ def student_screen():
             if st.button('Create Account', type='primary'):
                 if new_name:
                     with st.spinner('Creating profile..'):
-                        img = np.array(Image.open(photo_source))
+                        img = np.array(Image.open(photo_source).convert('RGB'))
                         encodings= get_face_embeddings(img)
                         if encodings:
                             face_emb = encodings[0].tolist()

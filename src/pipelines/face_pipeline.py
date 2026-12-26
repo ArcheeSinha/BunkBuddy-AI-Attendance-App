@@ -24,23 +24,34 @@ def load_dlib_models():
     return detector, sp, facerec
 
 def get_face_embeddings(image_np):
-    detector, sp, facerec = load_dlib_models()
-    faces = detector(image_np, 1)
+    if image_np is None or not isinstance(image_np, np.ndarray) or image_np.size == 0:
+        return []
 
-    encodings= []
+    if image_np.ndim == 3 and image_np.shape[2] == 4:
+        image_np = image_np[:, :, :3]
+    elif image_np.ndim not in (2, 3):
+        return []
 
-    for face in faces:
-        shape = sp(image_np, face)
-        face_descriptor = facerec.compute_face_descriptor(image_np, shape, 1) #128 embedding
+    image_np = np.ascontiguousarray(image_np, dtype=np.uint8)
 
-        encodings.append(np.array(face_descriptor))
-    return encodings
+    try:
+        detector, sp, facerec = load_dlib_models()
+        faces = detector(image_np, 1)
+
+        encodings = []
+        for face in faces:
+            shape = sp(image_np, face)
+            face_descriptor = facerec.compute_face_descriptor(image_np, shape, 1)  # 128-d embedding
+            encodings.append(np.array(face_descriptor))
+        return encodings
+    except Exception:
+        return []
 
 
 @st.cache_resource
 def get_trained_model():
-    X=[]
-    y=[]
+    X = []
+    y = []
 
     student_db = get_all_students()
 
@@ -48,20 +59,18 @@ def get_trained_model():
         return None
 
     for student in student_db:
-        embedding = student['face_embeddings']
+        embedding = student.get('face_embedding')
         if embedding:
-            X.append(np.array(embedding))
-            y.append(student.get('student_id'))
+            X.append(np.array(embedding, dtype=np.float64))
+            y.append(int(student.get('student_id')))
 
-    if len(X) ==0:
-        return 0
+    if len(X) == 0:
+        return None
 
     clf = SVC(kernel='linear', probability=True, class_weight='balanced')
 
-    try:
-        clf.fit(X,y)
-    except ValueError:
-        pass
+    if len(set(y)) >= 2:
+        clf.fit(X, y)
 
     return {'clf': clf, 'X': X, 'y': y}
 
@@ -73,6 +82,8 @@ def train_classifier():
 
 def predict_attendance(class_image_np):
     encodings = get_face_embeddings(class_image_np)
+    if not encodings:
+        return {}, [], 0
 
     detected_student = {}
 
@@ -82,23 +93,23 @@ def predict_attendance(class_image_np):
         return {}, [], len(encodings)
 
     clf = model_data['clf']
-    X_train= model_data['X']
+    X_train = model_data['X']
     y_train = model_data['y']
 
     all_students = sorted(list(set(y_train)))
 
     for encoding in encodings:
         if len(all_students) >= 2:
-            predicted_id = clf.predict([encoding])[0]
+            predicted_id = int(clf.predict([encoding])[0])
         else:
             predicted_id = int(all_students[0])
 
         student_embedding = X_train[y_train.index(predicted_id)]
 
-        best_match_score = np.linalg.norm(student_embedding - encoding)
+        best_match_score = float(np.linalg.norm(student_embedding - encoding))
 
-        resemblance_threshold = 0.6 
+        resemblance_threshold = 0.6
 
         if best_match_score <= resemblance_threshold:
-            detected_student[predicted_id] = True       
+            detected_student[predicted_id] = True
     return detected_student, all_students, len(encodings)
