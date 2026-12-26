@@ -1,15 +1,19 @@
 .env
-.vscode
-
+.vscode/
 
 *.pyc
+*.pyo
+*.pyd
 .DS_Store
 __pycache__/
+.pytest_cache/
 
 venv/
+.venv/
+env/
 
-/streamlit/
+.streamlit/secrets.toml
 
-
-
+build/
 dist/
+*.egg-info/

@@ -1,21 +1,27 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 streamlit
 
-#Utility
+# Utility
 numpy
 pandas
 
-# FACE RECOGNITION
+# Face Recognition
 scikit-learn
 dlib-bin
 git+https://github.com/ageitgey/face_recognition_models
 setuptools<81
 
-
+# Database & Auth
 supabase
 bcrypt
 
+# QR & Images
 segno
 pillow
 
+# Voice Recognition (CPU-only PyTorch)
+torch
+webrtcvad-wheels
 librosa
-resemblyzer 
+resemblyzer
